@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#111111" />
+<title>SAGE搜索</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23141414'/%3E%3Ccircle cx='44' cy='44' r='20' fill='none' stroke='white' stroke-width='9'/%3E%3Cline x1='59' y1='59' x2='78' y2='78' stroke='white' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #f6f6f6;
+    --surface: rgba(255, 255, 255, .85);
+    --surface-solid: #ffffff;
+    --border: rgba(0, 0, 0, .10);
+    --border-strong: rgba(0, 0, 0, .20);
+    --text: #141414;
+    --text-soft: #5a5a5a;
+    --text-faint: #969696;
+    --primary: #141414;
+    --primary-hover: #333333;
+    --shadow: 0 14px 40px rgba(0, 0, 0, .08);
+  }
+  [data-theme="dark"] {
+    --bg: #111111;
+    --surface: rgba(28, 28, 28, .85);
+    --surface-solid: #1a1a1a;
+    --border: rgba(255, 255, 255, .11);
+    --border-strong: rgba(255, 255, 255, .22);
+    --text: #f2f2f2;
+    --text-soft: #a8a8a8;
+    --text-faint: #747474;
+    --primary: #f2f2f2;
+    --primary-hover: #cccccc;
+    --shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    transition: background-color .25s, color .25s;
+  }
+
+  .site-header {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    max-width: 880px; margin: 0 auto; padding: 13px 22px;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 1rem;
+    color: var(--text); text-decoration: none; white-space: nowrap;
+  }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 9px; flex: none;
+    background: var(--primary); display: grid; place-items: center;
+  }
+  .brand-mark svg { width: 18px; height: 18px; color: var(--bg); }
+  .nav {
+    display: flex; align-items: center; gap: 4px; margin-left: auto;
+    min-width: 0; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-link {
+    position: relative; flex: none; white-space: nowrap;
+    padding: 8px 14px; border-radius: 9px;
+    color: var(--text-soft); text-decoration: none; font-size: .92rem;
+    transition: color .18s, background .18s;
+  }
+  .nav-link:hover { color: var(--text); background: var(--border); }
+  .nav-link.active { color: var(--primary); }
+  .nav-link.active::after {
+    content: ""; position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%);
+    width: 16px; height: 2px; border-radius: 2px; background: var(--primary);
+  }
+  .icon-btn {
+    width: 36px; height: 36px; flex: none; border: 1px solid var(--border);
+    background: var(--surface-solid); color: var(--text-soft);
+    border-radius: 9px; cursor: pointer; display: grid; place-items: center;
+    transition: color .18s, border-color .18s;
+  }
+  .icon-btn:hover { color: var(--primary); border-color: var(--primary); }
+  .icon-btn svg { width: 17px; height: 17px; }
+
+  main { flex: 1; width: 100%; max-width: 880px; margin: 0 auto; padding: 0 22px; }
+  .view { display: none; animation: fadeIn .3s ease both; padding: 56px 0 72px; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .hero { text-align: center; }
+  .hero h1 { margin: 0 0 12px; font-size: clamp(1.8rem, 5vw, 2.6rem); font-weight: 750; letter-spacing: -.5px; min-height: 1.25em; line-height: 1.25; }
+  .hero p { margin: 0 auto; max-width: 500px; color: var(--text-soft); font-size: .98rem; line-height: 1.75; }
+  .greeting-cursor {
+    display: inline-block; width: 2px; height: .95em; margin-left: 4px;
+    vertical-align: -.08em; background: var(--text);
+    animation: caret 1s steps(2, start) infinite;
+  }
+  @keyframes caret { 50% { opacity: 0; } }
+
+  .search-card {
+    margin: 34px auto 0; max-width: 680px;
+  }
+  .category-tabs {
+    display: flex; gap: 4px; margin-bottom: 18px; flex-wrap: wrap; justify-content: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .category-tab {
+    flex: none; cursor: pointer; position: relative;
+    padding: 8px 15px 11px; border: none; background: transparent;
+    font-size: .98rem; font-weight: 600; color: var(--text-faint);
+    transition: color .18s;
+  }
+  .category-tab:hover { color: var(--text); }
+  .category-tab.active { color: var(--text); }
+  .category-tab.active::after {
+    content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px;
+    height: 2px; border-radius: 2px; background: var(--text);
+  }
+  .engine-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; justify-content: center; }
+  .engine-tab[hidden] { display: none; }
+  .engine-tab {
+    flex: none; cursor: pointer;
+    padding: 9px 16px; border-radius: 11px; font-size: .9rem; font-weight: 600;
+    border: 1.5px solid var(--border-strong); background: transparent; color: var(--text-soft);
+    transition: background .18s, color .18s, border-color .18s;
+  }
+  .engine-tab:hover { color: var(--engine-color); border-color: var(--engine-color); }
+  .engine-tab.active { color: #fff; border-color: var(--engine-color); background: var(--engine-color); }
+
+  .search-box { display: flex; gap: 10px; }
+  .input-wrap { position: relative; flex: 1; }
+  .input-wrap .search-icon {
+    position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+    width: 19px; height: 19px; color: var(--text-faint); pointer-events: none;
+  }
+  .engine-input {
+    width: 100%; height: 54px; padding: 0 42px 0 44px;
+    font-size: 1rem; color: var(--text); font-family: inherit;
+    background: var(--surface-solid); border: 1.5px solid var(--border-strong);
+    border-radius: 13px; outline: none; transition: border-color .18s, box-shadow .18s;
+  }
+  .engine-input::placeholder { color: var(--text-faint); }
+  .engine-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 13%, transparent);
+  }
+  .clear-btn {
+    position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
+    width: 27px; height: 27px; display: none; place-items: center;
+    border: none; border-radius: 50%; cursor: pointer;
+    background: var(--border); color: var(--text-soft);
+  }
+  .clear-btn.show { display: grid; }
+  .clear-btn:hover { color: var(--text); }
+  .clear-btn svg { width: 13px; height: 13px; }
+  .search-btn {
+    width: 54px; height: 54px; flex: none; padding: 0; border: none; border-radius: 13px;
+    color: var(--bg); cursor: pointer;
+    background: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .18s, box-shadow .18s;
+  }
+  .search-btn svg { width: 19px; height: 19px; }
+  .search-btn:hover { animation: searchBreathe 1.5s ease-in-out infinite; }
+  .search-btn:active { transform: translateY(1px); }
+  @keyframes searchBreathe {
+    0%, 100% {
+      background: var(--primary);
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 32%, transparent);
+    }
+    50% {
+      background: color-mix(in srgb, var(--primary) 52%, var(--bg));
+      box-shadow: 0 0 0 9px color-mix(in srgb, var(--primary) 0%, transparent);
+    }
+  }
+
+  .btn-row { position: relative; display: flex; flex: none; gap: 10px; }
+  .multi-wrap { position: relative; flex: none; order: -1; }
+  .multi-btn {
+    position: relative; width: 40px; height: 54px; flex: none;
+    border: 1.5px solid var(--border-strong); border-radius: 13px;
+    background: var(--surface-solid); color: var(--text-soft);
+    cursor: pointer; display: grid; place-items: center;
+    transition: color .18s, border-color .18s;
+  }
+  .multi-btn:hover { color: var(--primary); border-color: var(--primary); }
+  .multi-btn svg { width: 18px; height: 18px; }
+  .multi-btn.has-selection { color: var(--primary); border-color: var(--primary); }
+  .multi-btn.has-selection::after {
+    content: ""; position: absolute; top: 6px; right: 6px;
+    width: 6px; height: 6px; border-radius: 50%; background: var(--primary);
+  }
+  .multi-panel {
+    position: absolute; top: calc(100% + 10px); left: 0; z-index: 60;
+    width: 240px; max-width: calc(100vw - 32px);
+    padding: 12px; text-align: left;
+    background: var(--surface-solid); border: 1px solid var(--border);
+    border-radius: 13px; box-shadow: var(--shadow);
+  }
+  .multi-panel[hidden] { display: none; }
+  .multi-hint { margin: 0 0 10px; font-size: .78rem; color: var(--text-soft); line-height: 1.55; }
+  .multi-list { max-height: 260px; overflow-y: auto; }
+  .multi-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 4px; font-size: .88rem; cursor: pointer;
+  }
+  .multi-item input { margin: 0; accent-color: var(--primary); cursor: pointer; }
+  .multi-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--engine-color); }
+
+  .view-head { margin-bottom: 20px; }
+  .view-head h2 { margin: 0 0 8px; font-size: 1.5rem; font-weight: 750; }
+  .about-body { max-width: 620px; }
+  .about-body p { color: var(--text-soft); line-height: 1.9; margin: 0 0 16px; }
+
+  .ai-group { margin-bottom: 32px; }
+  .ai-group h3 {
+    margin: 0 0 12px; font-size: .95rem; font-weight: 700;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .ai-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 28px; }
+  .ai-item {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 9px 0; text-decoration: none; color: var(--text);
+    border-bottom: 1px solid var(--border);
+    transition: padding-left .15s;
+  }
+  .ai-item:hover { padding-left: 6px; }
+  .ai-name { font-weight: 600; font-size: .92rem; white-space: nowrap; }
+  .ai-name::after { content: " ↗"; font-size: .75rem; color: var(--text-faint); }
+  .ai-desc { color: var(--text-soft); font-size: .82rem; line-height: 1.5; }
+  .ai-item.dl .ai-name::after { content: " ↓"; }
+  .ai-note { color: var(--text-faint); font-size: .8rem; margin: -8px 0 24px; }
+
+  .ai-filter {
+    position: relative; max-width: 420px; margin-bottom: 26px;
+  }
+  .ai-filter .search-icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    width: 18px; height: 18px; color: var(--text-faint); pointer-events: none;
+  }
+  #aiKeyword {
+    width: 100%; height: 46px; padding: 0 40px 0 42px;
+    font-size: .94rem; color: var(--text); font-family: inherit;
+    background: var(--surface-solid); border: 1.5px solid var(--border-strong);
+    border-radius: 11px; outline: none; transition: border-color .18s, box-shadow .18s;
+  }
+  #aiKeyword::placeholder { color: var(--text-faint); }
+  #aiKeyword:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 13%, transparent);
+  }
+  .ai-filter .clear-btn { right: 10px; }
+  .ai-empty { display: none; padding: 40px 0; color: var(--text-soft); font-size: .92rem; }
+  .ai-empty.show { display: block; }
+
+  footer { text-align: center; padding: 20px; color: var(--text-faint); font-size: .78rem; border-top: 1px solid var(--border); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 14px);
+    background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 10px;
+    font-size: .88rem; box-shadow: var(--shadow); z-index: 100;
+    max-width: calc(100vw - 32px); text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 720px) {
+    .header-inner { padding: 12px 16px; gap: 10px; flex-wrap: nowrap; }
+    .nav-link { padding: 8px 10px; }
+    main { padding: 0 16px; }
+    .view { padding: 40px 0 56px; }
+
+    /* 分类标签单行横滑，隐藏滚动条 */
+    .category-tabs {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .category-tabs::-webkit-scrollbar { display: none; }
+    .category-tab { padding: 8px 12px 11px; }
+
+    /* 引擎标签单行横滑 */
+    .engine-tabs {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .engine-tabs::-webkit-scrollbar { display: none; }
+
+    /* 搜索框保持单行 */
+    .search-box {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+    }
+    .input-wrap { flex: 1; min-width: 0; }
+    .btn-row { width: auto; }
+    .multi-wrap { align-self: center; order: -1; }
+    .search-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+    }
+    .engine-input { height: 46px; }
+    .multi-btn { height: 46px; border-radius: 50%; }
+
+    .multi-panel { left: 0; right: auto; width: 240px; }
+    .ai-list { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#home">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+        </span>
+        <span>SAGE搜索</span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <a href="#home" class="nav-link active" data-view="home">首页</a>
+        <a href="#ai" class="nav-link" data-view="ai">AI</a>
+        <a href="#about" class="nav-link" data-view="about">关于</a>
+      </nav>
+      <button class="icon-btn" id="themeToggle" title="切换主题" aria-label="切换主题">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="view active" id="home">
+      <div class="hero">
+        <h1><span class="greeting-text"></span><span class="greeting-cursor" aria-hidden="true"></span>，SAGE!</h1>
+        <p>输完回车，跳转结果</p>
+        <p>Tips：Google,Yahoo,Duckduckgo,Perplexity在中国大陆无法搜索</p>
+        <p>24小时不停止工作中，需要有网</p>
+        <div class="search-card">
+          <div class="category-tabs" id="categoryTabs">
+            <button class="category-tab active" data-category="综合" type="button">综合</button>
+            <button class="category-tab" data-category="媒体" type="button">媒体</button>
+            <button class="category-tab" data-category="新闻" type="button">新闻</button>
+            <button class="category-tab" data-category="学术" type="button">学术</button>
+            <button class="category-tab" data-category="图书" type="button">图书</button>
+            <button class="category-tab" data-category="地图" type="button">地图</button>
+          </div>
+          <div class="engine-tabs" id="engineTabs">
+            <button class="engine-tab active" data-engine="baidu" data-category="综合" style="--engine-color:#4e6ef2" type="button">百度</button>
+            <button class="engine-tab" data-engine="google" data-category="综合" style="--engine-color:#4285f4" type="button">Google</button>
+            <button class="engine-tab" data-engine="bing" data-category="综合" style="--engine-color:#00809d" type="button">Bing</button>
+            <button class="engine-tab" data-engine="zhihu" data-category="综合" style="--engine-color:#0084ff" type="button">知乎</button>
+            <button class="engine-tab" data-engine="weixin" data-category="综合" style="--engine-color:#07c160" type="button">微信搜一搜</button>
+            <button class="engine-tab" data-engine="shenma" data-category="综合" style="--engine-color:#ff6a00" type="button">神马搜索</button>
+            <button class="engine-tab" data-engine="yahoo" data-category="综合" style="--engine-color:#e2231a" type="button">Yahoo</button>
+            <button class="engine-tab" data-engine="duckduckgo" data-category="综合" style="--engine-color:#de5833" type="button">DuckDuckGo</button>
+            <button class="engine-tab" data-engine="yandex" data-category="综合" style="--engine-color:#fc3f1d" type="button">Yandex</button>
+            <button class="engine-tab" data-engine="metaso" data-category="综合" style="--engine-color:#2563eb" type="button">秘塔 AI</button>
+            <button class="engine-tab" data-engine="quark" data-category="综合" style="--engine-color:#4a90d9" type="button">夸克 AI</button>
+            <button class="engine-tab" data-engine="nami" data-category="综合" style="--engine-color:#e2231a" type="button">纳米 AI</button>
+            <button class="engine-tab" data-engine="perplexity" data-category="综合" style="--engine-color:#20808d" type="button">Perplexity</button>
+            <button class="engine-tab" data-engine="bilibili" data-category="媒体" style="--engine-color:#00a1d6" type="button" hidden>B站</button>
+            <button class="engine-tab" data-engine="douyin" data-category="媒体" style="--engine-color:#161823" type="button" hidden>抖音</button>
+            <button class="engine-tab" data-engine="kuaishou" data-category="媒体" style="--engine-color:#ff4906" type="button" hidden>快手</button>
+            <button class="engine-tab" data-engine="xiaohongshu" data-category="媒体" style="--engine-color:#ff2442" type="button" hidden>小红书</button>
+            <button class="engine-tab" data-engine="huaban" data-category="媒体" style="--engine-color:#e61717" type="button" hidden>花瓣搜索</button>
+            <button class="engine-tab" data-engine="toutiao" data-category="新闻" style="--engine-color:#f04142" type="button" hidden>头条搜索</button>
+            <button class="engine-tab" data-engine="baidunews" data-category="新闻" style="--engine-color:#4e6ef2" type="button" hidden>百度新闻</button>
+            <button class="engine-tab" data-engine="chinaso" data-category="新闻" style="--engine-color:#c8161d" type="button" hidden>中国搜索</button>
+            <button class="engine-tab" data-engine="sinanews" data-category="新闻" style="--engine-color:#e6162d" type="button" hidden>新浪新闻</button>
+            <button class="engine-tab" data-engine="xueshu" data-category="学术" style="--engine-color:#4e6ef2" type="button" hidden>百度学术</button>
+            <button class="engine-tab" data-engine="scholar" data-category="学术" style="--engine-color:#4285f4" type="button" hidden>Google 学术</button>
+            <button class="engine-tab" data-engine="wanfang" data-category="学术" style="--engine-color:#005ea6" type="button" hidden>万方</button>
+            <button class="engine-tab" data-engine="cnki" data-category="学术" style="--engine-color:#c8161d" type="button" hidden>知网</button>
+            <button class="engine-tab" data-engine="arxiv" data-category="学术" style="--engine-color:#b31b1b" type="button" hidden>arXiv</button>
+            <button class="engine-tab" data-engine="pubmed" data-category="学术" style="--engine-color:#3665a3" type="button" hidden>PubMed</button>
+            <button class="engine-tab" data-engine="semanticscholar" data-category="学术" style="--engine-color:#4666a8" type="button" hidden>Semantic Scholar</button>
+            <button class="engine-tab" data-engine="doubanbook" data-category="图书" style="--engine-color:#2e963a" type="button" hidden>豆瓣读书</button>
+            <button class="engine-tab" data-engine="weread" data-category="图书" style="--engine-color:#1aad19" type="button" hidden>微信读书</button>
+            <button class="engine-tab" data-engine="dangdang" data-category="图书" style="--engine-color:#f4165c" type="button" hidden>当当</button>
+            <button class="engine-tab" data-engine="jdbook" data-category="图书" style="--engine-color:#e1251b" type="button" hidden>京东图书</button>
+            <button class="engine-tab" data-engine="googlebooks" data-category="图书" style="--engine-color:#4285f4" type="button" hidden>Google 图书</button>
+            <button class="engine-tab" data-engine="openlibrary" data-category="图书" style="--engine-color:#005a9c" type="button" hidden>Open Library</button>
+            <button class="engine-tab" data-engine="timap" data-category="地图" style="--engine-color:#c8161d" type="button" hidden>天地图</button>
+            <button class="engine-tab" data-engine="bingmap" data-category="地图" style="--engine-color:#00809d" type="button" hidden>Bing 地图</button>
+            <button class="engine-tab" data-engine="googlemap" data-category="地图" style="--engine-color:#4285f4" type="button" hidden>谷歌地图</button>
+          </div>
+          <form id="searchForm" autocomplete="off">
+            <div class="search-box">
+              <div class="input-wrap">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+                <input id="keyword" class="engine-input" type="text" placeholder="请输入你的token" aria-label="搜索关键词" />
+                <button class="clear-btn" id="clearBtn" type="button" title="清空" aria-label="清空输入">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="multi-wrap">
+                <button class="multi-btn" type="button" title="多引擎并搜" aria-label="多引擎并搜" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                </button>
+                <div class="multi-panel" hidden>
+                  <p class="multi-hint">勾选后，点搜索会同时打开这些引擎（最多 4 个）</p>
+                  <div class="multi-list"></div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="search-btn" type="submit" aria-label="搜索" title="搜索">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="ai">
+      <div class="view-head">
+        <h2>AI 工具</h2>
+        <p>常用的一些 AI 站点，按用途分组，点名字直接过去。</p>
+      </div>
+
+      <div class="ai-filter">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+        <input id="aiKeyword" type="text" placeholder="搜工具名或用途" aria-label="搜索 AI 工具" />
+        <button class="clear-btn" id="aiClearBtn" type="button" title="清空" aria-label="清空输入">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="ai-empty" id="aiEmpty">没找到匹配</div>
+
+      <div class="ai-group">
+        <h3>对话助手 · 国内 · 可直接访问</h3>
+        <div class="ai-list">
+          <a class="ai-item" href="https://www.doubao.com/" target="_blank" rel="noopener"><span class="ai-name">豆包</span><span class="ai-desc">字节出品，日常问答、写作、识图、语音都能用</span></a>
+          <a class="ai-item" href="https://chat.deepseek.com/" target="_blank" rel="noopener"><span class="ai-name">DeepSeek</span><span class="ai-desc">推理和代码见长，模型开源</span></a>
+          <a class="ai-item" href="https://tongyi.aliyun.com/" target="_blank" rel="noopener"><span class="ai-name">通义千问</span><span class="ai-desc">阿里出品，长文档和多模态都还行</span></a>
+          <a class="ai-item" href="https://yuanbao.tencent.com/" target="_blank" rel="noopener"><span class="ai-name">腾讯元宝</span><span class="ai-desc">能检索公众号内容，微信里直接唤起</span></a>
+          <a class="ai-item" href="https://kimi.moonshot.cn/" target="_blank" rel="noopener"><span class="ai-name">Kimi</span><span class="ai-desc">超长上下文，适合整本地读文档</span></a>
+          <a class="ai-item" href="https://yiyan.baidu.com/" target="_blank" rel="noopener"><span class="ai-name">文心一言</span><span class="ai-desc">百度家，知识查询和中文写作</span></a>
+          <a class="ai-item" href="https://chatglm.cn/" target="_blank" rel="noopener"><span class="ai-name">智谱清言</span><span class="ai-desc">清华 GLM 底子，逻辑和长文档稳</span></a>
+          <a class="ai-item" href="https://xinghuo.xfyun.cn/" target="_blank" rel="noopener"><span class="ai-name">讯飞星火</span><span class="ai-desc">语音交互和中文口语理解突出</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>对话助手 · 国外 · 不直接访问</h3>
+        <div class="ai-list">
+          <a class="ai-item" href="https://chatgpt.com/" target="_blank" rel="noopener"><span class="ai-name">ChatGPT</span><span class="ai-desc">OpenAI 的通用助手，生态最全</span></a>
+          <a class="ai-item" href="https://claude.ai/" target="_blank" rel="noopener"><span class="ai-name">Claude</span><span class="ai-desc">长文档和写作质量见长</span></a>
+          <a class="ai-item" href="https://gemini.google.com/" target="_blank" rel="noopener"><span class="ai-name">Gemini</span><span class="ai-desc">谷歌多模态，打通搜索和办公套件</span></a>
+          <a class="ai-item" href="https://copilot.microsoft.com/" target="_blank" rel="noopener"><span class="ai-name">Copilot</span><span class="ai-desc">嵌在 Windows 和 Office 里</span></a>
+          <a class="ai-item" href="https://grok.com/" target="_blank" rel="noopener"><span class="ai-name">Grok</span><span class="ai-desc">接了 X 的实时信息，适合追热点</span></a>
+          <a class="ai-item" href="https://www.perplexity.ai/" target="_blank" rel="noopener"><span class="ai-name">Perplexity</span><span class="ai-desc">AI 搜索，回答带出处</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>AI 搜索</h3>
+        <div class="ai-list">
+          <a class="ai-item" href="https://metaso.cn/" target="_blank" rel="noopener"><span class="ai-name">秘塔 AI 搜索</span><span class="ai-desc">无广告，结果带引用来源</span></a>
+          <a class="ai-item" href="https://www.quark.cn/" target="_blank" rel="noopener"><span class="ai-name">夸克 AI</span><span class="ai-desc">搜索加助手一体，学生用得多</span></a>
+          <a class="ai-item" href="https://www.n.cn/" target="_blank" rel="noopener"><span class="ai-name">纳米 AI 搜索</span><span class="ai-desc">360 出的 AI 搜索</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>图像生成</h3>
+        <div class="ai-list">
+          <a class="ai-item" href="https://www.midjourney.com/" target="_blank" rel="noopener"><span class="ai-name">Midjourney</span><span class="ai-desc">风格化和质感出色</span></a>
+          <a class="ai-item" href="https://jimeng.jianying.com/" target="_blank" rel="noopener"><span class="ai-name">即梦 AI</span><span class="ai-desc">字节出的生图生视频，中文提示词友好</span></a>
+          <a class="ai-item" href="https://wanxiang.aliyun.com/" target="_blank" rel="noopener"><span class="ai-name">通义万相</span><span class="ai-desc">阿里的图像生成工具</span></a>
+          <a class="ai-item" href="https://yige.baidu.com/" target="_blank" rel="noopener"><span class="ai-name">文心一格</span><span class="ai-desc">百度的 AI 绘画平台</span></a>
+          <a class="ai-item" href="https://stability.ai/" target="_blank" rel="noopener"><span class="ai-name">Stable Diffusion</span><span class="ai-desc">开源，可本地部署自由度高</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>视频生成</h3>
+        <div class="ai-list">
+          <a class="ai-item" href="https://klingai.kuaishou.com/" target="_blank" rel="noopener"><span class="ai-name">可灵 AI</span><span class="ai-desc">快手出品，视频生成质量靠前</span></a>
+          <a class="ai-item" href="https://hailuoai.com/" target="_blank" rel="noopener"><span class="ai-name">海螺 AI</span><span class="ai-desc">MiniMax 家的视频生成</span></a>
+          <a class="ai-item" href="https://sora.com/" target="_blank" rel="noopener"><span class="ai-name">Sora</span><span class="ai-desc">OpenAI 的视频模型</span></a>
+          <a class="ai-item" href="https://runwayml.com/" target="_blank" rel="noopener"><span class="ai-name">Runway</span><span class="ai-desc">视频生成和剪辑的一站式工具</span></a>
+          <a class="ai-item" href="https://pika.art/" target="_blank" rel="noopener"><span class="ai-name">Pika</span><span class="ai-desc">轻量视频生成，上手快</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>编程</h3>
+        <div class="ai-list">
+          <a class="ai-item" href="https://cursor.com/" target="_blank" rel="noopener"><span class="ai-name">Cursor</span><span class="ai-desc">AI 原生代码编辑器</span></a>
+          <a class="ai-item" href="https://github.com/features/copilot" target="_blank" rel="noopener"><span class="ai-name">GitHub Copilot</span><span class="ai-desc">代码补全，插件形式</span></a>
+          <a class="ai-item" href="https://claude.com/product/claude-code" target="_blank" rel="noopener"><span class="ai-name">Claude Code</span><span class="ai-desc">命令行里的 AI 编程代理</span></a>
+          <a class="ai-item" href="https://lingma.aliyun.com/" target="_blank" rel="noopener"><span class="ai-name">通义灵码</span><span class="ai-desc">阿里的代码助手，国内直连</span></a>
+          <a class="ai-item" href="https://www.marscode.cn/" target="_blank" rel="noopener"><span class="ai-name">豆包 MarsCode</span><span class="ai-desc">字节的编程助手</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>AI Agent 应用 · 桌面客户端</h3>
+        <div class="ai-list">
+          <a class="ai-item dl" href="https://claude.ai/download" target="_blank" rel="noopener"><span class="ai-name">Claude</span><span class="ai-desc">Anthropic 桌面应用，Windows / macOS</span></a>
+          <a class="ai-item dl" href="https://openai.com/chatgpt/download/" target="_blank" rel="noopener"><span class="ai-name">ChatGPT</span><span class="ai-desc">OpenAI 桌面应用，Windows / macOS</span></a>
+          <a class="ai-item dl" href="https://lmstudio.ai/" target="_blank" rel="noopener"><span class="ai-name">LM Studio</span><span class="ai-desc">本地跑大模型，数据不联网</span></a>
+          <a class="ai-item dl" href="https://www.workbuddy.ai/" target="_blank" rel="noopener"><span class="ai-name">WorkBuddy</span><span class="ai-desc">桌面 Agent，代码和办公任务都能做</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>AI Agent 应用 · AI IDE</h3>
+        <div class="ai-list">
+          <a class="ai-item dl" href="https://cursor.com/" target="_blank" rel="noopener"><span class="ai-name">Cursor</span><span class="ai-desc">独立 IDE，Agent 体验流畅</span></a>
+          <a class="ai-item dl" href="https://windsurf.com/" target="_blank" rel="noopener"><span class="ai-name">Windsurf</span><span class="ai-desc">独立 IDE，Cascade 流式 Agent</span></a>
+          <a class="ai-item dl" href="https://www.trae.cn/" target="_blank" rel="noopener"><span class="ai-name">TRAE</span><span class="ai-desc">字节的 AI IDE，有 SOLO 模式</span></a>
+          <a class="ai-item dl" href="https://qoder.com/" target="_blank" rel="noopener"><span class="ai-name">Qoder</span><span class="ai-desc">阿里的 Agent IDE，擅长理解代码库</span></a>
+          <a class="ai-item dl" href="https://www.codebuddy.cn/" target="_blank" rel="noopener"><span class="ai-name">CodeBuddy</span><span class="ai-desc">腾讯的 AI IDE，覆盖开发到部署</span></a>
+          <a class="ai-item dl" href="https://comate.baidu.com/" target="_blank" rel="noopener"><span class="ai-name">Comate AI IDE</span><span class="ai-desc">百度的 AI IDE，多智能体协作</span></a>
+          <a class="ai-item dl" href="https://zcode.z.ai/" target="_blank" rel="noopener"><span class="ai-name">ZCode</span><span class="ai-desc">智谱的开发环境，适合长程任务</span></a>
+          <a class="ai-item dl" href="https://zed.dev/" target="_blank" rel="noopener"><span class="ai-name">Zed</span><span class="ai-desc">编辑器自带 AI 助手，速度快</span></a>
+        </div>
+      </div>
+
+      <div class="ai-group">
+        <h3>AI Agent 应用 · 命令行与插件</h3>
+        <div class="ai-list">
+          <a class="ai-item dl" href="https://claude.com/product/claude-code" target="_blank" rel="noopener"><span class="ai-name">Claude Code</span><span class="ai-desc">终端 Agent，能读写文件跑命令</span></a>
+          <a class="ai-item dl" href="https://github.com/openai/codex" target="_blank" rel="noopener"><span class="ai-name">Codex CLI</span><span class="ai-desc">OpenAI 的命令行 Agent</span></a>
+          <a class="ai-item dl" href="https://github.com/google-gemini/gemini-cli" target="_blank" rel="noopener"><span class="ai-name">Gemini CLI</span><span class="ai-desc">谷歌的开源命令行 Agent</span></a>
+          <a class="ai-item dl" href="https://github.com/sst/opencode" target="_blank" rel="noopener"><span class="ai-name">OpenCode</span><span class="ai-desc">开源，支持多家模型</span></a>
+          <a class="ai-item dl" href="https://aider.chat/" target="_blank" rel="noopener"><span class="ai-name">Aider</span><span class="ai-desc">开源，围绕 git 工作</span></a>
+          <a class="ai-item dl" href="https://cline.bot/" target="_blank" rel="noopener"><span class="ai-name">Cline</span><span class="ai-desc">VS Code 插件式 Agent</span></a>
+          <a class="ai-item dl" href="https://block.github.io/goose" target="_blank" rel="noopener"><span class="ai-name">goose</span><span class="ai-desc">开源，可接多种模型</span></a>
+          <a class="ai-item dl" href="https://www.kimi.com/code/" target="_blank" rel="noopener"><span class="ai-name">Kimi Code</span><span class="ai-desc">月之暗面的 CLI / IDE Agent</span></a>
+          <a class="ai-item dl" href="https://www.deepseek.com/harness/" target="_blank" rel="noopener"><span class="ai-name">DeepSeek Harness</span><span class="ai-desc">DeepSeek 开源 Agent 框架，一切皆插件，有桌面端</span></a>
+        </div>
+      </div>
+
+      <p class="ai-note">主流的 Agent 是订阅制或按用量计费，下载本体免费</p>
+    </section>
+
+    <section class="view" id="about">
+      <div class="view-head"><h2>关于</h2></div>
+      <div class="about-body">
+        <p>我让 AI-Agent 做了个聚合搜索页，因为懒在几个搜索器之间来回切。</p>
+        <p>主要原理：搜索跳到对应引擎的结果页，不在这里中转。</p>
+        <p>Google,Yahoo,Duckduckgo,Perplexity在中国大陆无法搜索</p>
+        <p>本网页由 Hy4 Flash 在 WorkBuddy端 痛苦中开发</p>
+        <p>DeepSeek V4.1 Flash Web端 乐意地提供开发及以后参考</p>
+        <p>SAGE 提出开发需求，各大Google、Bing、百度等搜索引擎提供巨大信息</p>
+        <p>AD：感谢 腾讯旗下WorkBuddy送得2000积分 及 Hy4 Flash 免费提供</p>
+        <p>注册 WorkBuddy新用户 送2000积分</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>© 2021–2026 SAGE搜索，滚木版权；本网页兼容Chrome60+,Firefox60+,Safari12+,不兼容IE11</footer>
+  <div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var ENGINES = {
+    baidu:      { name: '百度',       url: 'https://www.baidu.com/s?wd=' },
+    google:     { name: 'Google',     url: 'https://www.google.com/search?q=' },
+    bing:       { name: 'Bing',       url: 'https://www.bing.com/search?q=' },
+    zhihu:      { name: '知乎',       url: 'https://www.zhihu.com/search?type=content&q=' },
+    weixin:     { name: '微信搜一搜', url: 'https://weixin.sogou.com/weixin?type=2&query=' },
+    shenma:     { name: '神马搜索',   url: 'https://m.sm.cn/s?q=' },
+    yahoo:      { name: 'Yahoo',      url: 'https://search.yahoo.com/search?p=' },
+    duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
+    yandex:     { name: 'Yandex',     url: 'https://yandex.com/search/?text=' },
+    huaban:     { name: '花瓣搜索',   url: 'https://huaban.com/search?q=' },
+    toutiao:    { name: '头条搜索',   url: 'https://so.toutiao.com/search?keyword=' },
+    bilibili:   { name: 'B站',        url: 'https://search.bilibili.com/all?keyword=' },
+    douyin:     { name: '抖音',       url: 'https://www.douyin.com/search/' },
+    kuaishou:   { name: '快手',       url: 'https://www.kuaishou.com/search/video?searchKey=' },
+    xiaohongshu:{ name: '小红书',     url: 'https://www.xiaohongshu.com/search_result?keyword=' },
+    metaso:     { name: '秘塔 AI',    url: 'https://metaso.cn/?q=' },
+    quark:      { name: '夸克 AI',    url: 'https://www.quark.cn/s?q=' },
+    nami:       { name: '纳米 AI',    url: 'https://www.n.cn/?q=' },
+    perplexity: { name: 'Perplexity', url: 'https://www.perplexity.ai/search?q=' },
+    xueshu:     { name: '百度学术',   url: 'https://xueshu.baidu.com/s?wd=' },
+    scholar:    { name: 'Google 学术',url: 'https://scholar.google.com/scholar?q=' },
+    wanfang:    { name: '万方',       url: 'https://s.wanfangdata.com.cn/paper?q=' },
+    cnki:       { name: '知网',       url: 'https://oversea.cnki.net/kns/search?dbcode=CFLS&kw=' },
+    arxiv:      { name: 'arXiv',      url: 'https://arxiv.org/search/?searchtype=all&query=' },
+    pubmed:     { name: 'PubMed',     url: 'https://pubmed.ncbi.nlm.nih.gov/?term=' },
+    semanticscholar:{ name: 'Semantic Scholar', url: 'https://www.semanticscholar.org/search?q=' },
+    doubanbook: { name: '豆瓣读书',   url: 'https://book.douban.com/subject_search?search_text=' },
+    weread:     { name: '微信读书',   url: 'https://weread.qq.com/web/search/books?keyword=' },
+    dangdang:   { name: '当当',       url: 'https://search.dangdang.com/?key=' },
+    jdbook:     { name: '京东图书',   url: 'https://search.jd.com/Search?keyword=' },
+    googlebooks:{ name: 'Google 图书',url: 'https://www.google.com/search?tbm=bks&q=' },
+    openlibrary:{ name: 'Open Library',url: 'https://openlibrary.org/search?q=' },
+    baidunews:  { name: '百度新闻',   url: 'https://news.baidu.com/ns?word=' },
+    chinaso:    { name: '中国搜索',   url: 'https://www.chinaso.com/news?q=' },
+    sinanews:   { name: '新浪新闻',   url: 'https://search.sina.com.cn/?q=' },
+    timap:      { name: '天地图',     url: 'https://map.tianditu.gov.cn/?keyword=' },
+    bingmap:    { name: 'Bing 地图',  url: 'https://cn.bing.com/maps?q=' },
+    googlemap:  { name: '谷歌地图',   url: 'https://www.google.com/maps/search/?api=1&query=' }
+  };
+
+  var toastEl = document.getElementById('toast');
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(function () { toastEl.classList.remove('show'); }, 2000);
+  }
+
+  function closeAllPanels() {
+    Array.prototype.forEach.call(document.querySelectorAll('.multi-panel'), function (p) { p.hidden = true; });
+    Array.prototype.forEach.call(document.querySelectorAll('.multi-btn'), function (b) {
+      b.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', function () { closeAllPanels(); });
+
+  // 单一搜索卡片：按分类维护引擎、当前引擎与多开勾选
+  var CATEGORIES = ['综合', '媒体', '新闻', '学术', '图书', '地图'];
+  var card = document.querySelector('#home .search-card');
+  var categoryTabs = document.getElementById('categoryTabs');
+  var tabs = document.getElementById('engineTabs');
+  var form = card.querySelector('form');
+  var input = card.querySelector('.engine-input');
+  var clearBtn = card.querySelector('.clear-btn');
+  var allTabs = tabs.querySelectorAll('.engine-tab');
+  var multiBtn = card.querySelector('.multi-btn');
+  var multiPanel = card.querySelector('.multi-panel');
+  var multiList = card.querySelector('.multi-list');
+  var MAX_MULTI = 4;
+  var currentCategory = '综合';
+  var currentEngine = 'baidu';
+  var selected = [];
+
+  function store(fn) { try { return fn(); } catch (e) { return null; } }
+
+  // 当前分类下可见的引擎按钮
+  function visibleTabs() {
+    return Array.prototype.filter.call(allTabs, function (t) {
+      return t.dataset.category === currentCategory && !t.hidden;
+    });
+  }
+
+  function syncMulti() {
+    store(function () { localStorage.setItem('multi_' + currentCategory, JSON.stringify(selected)); });
+    multiBtn.classList.toggle('has-selection', selected.length > 0);
+  }
+
+  function closePanel() {
+    multiPanel.hidden = true;
+    multiBtn.setAttribute('aria-expanded', 'false');
+  }
+  function togglePanel() {
+    var willOpen = multiPanel.hidden;
+    closeAllPanels();
+    if (willOpen) {
+      multiPanel.hidden = false;
+      multiBtn.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  // 按当前分类重建勾选列表，并恢复该分类的勾选状态
+  function renderMultiList() {
+    multiList.innerHTML = '';
+    selected = [];
+    var saved = store(function () {
+      var v = JSON.parse(localStorage.getItem('multi_' + currentCategory) || '[]');
+      return Array.isArray(v) ? v : [];
+    }) || [];
+    Array.prototype.forEach.call(visibleTabs(), function (tab) {
+      var engine = tab.dataset.engine;
+      var label = document.createElement('label');
+      label.className = 'multi-item';
+      label.style.setProperty('--engine-color', tab.style.getPropertyValue('--engine-color'));
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = engine;
+      var dot = document.createElement('span');
+      dot.className = 'multi-dot';
+      var name = document.createElement('span');
+      name.textContent = ENGINES[engine].name;
+      label.appendChild(cb); label.appendChild(dot); label.appendChild(name);
+      multiList.appendChild(label);
+      cb.addEventListener('change', function () {
+        var pos = selected.indexOf(engine);
+        if (cb.checked) {
+          if (selected.length >= MAX_MULTI) {
+            cb.checked = false;
+            showToast('最多选 4 个');
+            return;
+          }
+          if (pos === -1) selected.push(engine);
+        } else if (pos !== -1) {
+          selected.splice(pos, 1);
+        }
+        syncMulti();
+      });
+      if (saved.indexOf(engine) !== -1 && selected.length < MAX_MULTI) {
+        cb.checked = true;
+        selected.push(engine);
+      }
+    });
+    syncMulti();
+  }
+
+  // 切换分类：显隐引擎、恢复该分类当前引擎、同步多开列表、切换打字机词库
+  function switchCategory(cat) {
+    if (CATEGORIES.indexOf(cat) === -1) return;
+    currentCategory = cat;
+    Array.prototype.forEach.call(categoryTabs.querySelectorAll('.category-tab'), function (t) {
+      t.classList.toggle('active', t.dataset.category === cat);
+    });
+    Array.prototype.forEach.call(allTabs, function (t) {
+      t.hidden = t.dataset.category !== cat;
+      t.classList.remove('active');
+    });
+    var remembered = store(function () { return localStorage.getItem('engine_' + cat); });
+    var list = visibleTabs();
+    var matched = null;
+    Array.prototype.forEach.call(list, function (t) {
+      if (t.dataset.engine === remembered) matched = t;
+    });
+    if (!matched) matched = list[0];
+    if (matched) {
+      matched.classList.add('active');
+      currentEngine = matched.dataset.engine;
+    }
+    renderMultiList();
+    closePanel();
+    setGreetingSet(cat);
+  }
+
+  categoryTabs.addEventListener('click', function (e) {
+    var tab = e.target.closest('.category-tab');
+    if (!tab || tab.dataset.category === currentCategory) return;
+    switchCategory(tab.dataset.category);
+  });
+
+  tabs.addEventListener('click', function (e) {
+    var tab = e.target.closest('.engine-tab');
+    if (!tab || tab.hidden) return;
+    currentEngine = tab.dataset.engine;
+    store(function () { localStorage.setItem('engine_' + currentCategory, currentEngine); });
+    Array.prototype.forEach.call(allTabs, function (t) {
+      t.classList.toggle('active', t === tab);
+    });
+    input.focus();
+  });
+
+  input.addEventListener('input', function () {
+    clearBtn.classList.toggle('show', input.value.length > 0);
+  });
+  clearBtn.addEventListener('click', function () {
+    input.value = '';
+    clearBtn.classList.remove('show');
+    input.focus();
+  });
+  multiBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    togglePanel();
+  });
+  multiPanel.addEventListener('click', function (e) { e.stopPropagation(); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var keyword = (input.value || '').trim();
+    if (!keyword) {
+      input.focus();
+      showToast('写点什么再搜');
+      return;
+    }
+    var encoded = encodeURIComponent(keyword);
+    if (selected.length === 0) {
+      window.open(ENGINES[currentEngine].url + encoded, '_blank', 'noopener');
+      showToast('已打开' + ENGINES[currentEngine].name);
+      return;
+    }
+    var list = [];
+    Array.prototype.forEach.call(visibleTabs(), function (tab) {
+      var engine = tab.dataset.engine;
+      if (selected.indexOf(engine) !== -1) list.push(engine);
+    });
+    if (list.length > 2 && !window.confirm('将打开 ' + list.length + ' 个标签页，浏览器可能询问是否允许')) return;
+    // 必须在 submit 的同步调用栈内执行，否则会被弹窗拦截
+    for (var i = 0; i < list.length; i++) {
+      window.open(ENGINES[list[i]].url + encoded, '_blank', 'noopener');
+    }
+    showToast('已打开 ' + list.length + ' 个引擎');
+  });
+
+  // 标题多语言打字机：词库随分类切换
+  var GREETING_SETS = {
+    '综合': ['你好', 'Hello', 'こんにちは', '안녕하세요', 'Bonjour', 'Hola',
+             'Привет', 'नमस्ते', 'مرحباً', 'Ciao', 'Olá', 'สวัสดี'],
+    '媒体': ['精彩', 'Wonderful', '素晴らしい', '멋져요', 'Merveilleux', 'Maravilloso',
+             'Замечательно', 'शानदार', 'رائع', 'Magnifico', 'Maravilhoso', 'ยอดเยี่ยม'],
+    '新闻': ['信息', 'Information', '情報', '정보', 'Informations', 'Información',
+             'Информация', 'जानकारी', 'معلومات', 'Informazioni', 'Informação', 'ข้อมูล'],
+    '学术': ['智慧', 'Wisdom', '知恵', '지혜', 'Sagesse', 'Sabiduría',
+             'Мудрость', 'ज्ञान', 'حكمة', 'Saggezza', 'Sabedoria', 'ปัญญา'],
+    '图书': ['娱乐', 'Entertainment', 'エンターテイメント', '엔터테인먼트', 'Divertissement', 'Entretenimiento',
+             'Развлечение', 'मनोरंजन', 'ترفيه', 'Intrattenimento', 'Entretenimento', 'ความบันเทิง'],
+    '地图': ['哪里', 'Where', 'どこ', '어디', 'Où', 'Dónde',
+             'Где', 'कहाँ', 'أين', 'Dove', 'Onde', 'ที่ไหน']
+  };
+  var greetingEl = document.querySelector('#home .greeting-text');
+  var greetingSet = GREETING_SETS['综合'];
+  var gi = 0, ci = 0, deleting = false, greetingTimer = null;
+
+  function typeGreeting() {
+    var chars = Array.from(greetingSet[gi]);
+    if (!deleting) {
+      ci++;
+      greetingEl.textContent = chars.slice(0, ci).join('');
+      if (ci === chars.length) {
+        deleting = true;
+        greetingTimer = setTimeout(typeGreeting, 2000);
+      } else {
+        greetingTimer = setTimeout(typeGreeting, 110);
+      }
+    } else {
+      ci--;
+      greetingEl.textContent = chars.slice(0, ci).join('');
+      if (ci === 0) {
+        deleting = false;
+        gi = (gi + 1) % greetingSet.length;
+        greetingTimer = setTimeout(typeGreeting, 300);
+      } else {
+        greetingTimer = setTimeout(typeGreeting, 55);
+      }
+    }
+  }
+
+  function setGreetingSet(cat) {
+    greetingSet = GREETING_SETS[cat] || GREETING_SETS['综合'];
+    gi = 0; ci = 0; deleting = false;
+    clearTimeout(greetingTimer);
+    greetingEl.textContent = '';
+    typeGreeting();
+  }
+
+  // AI 工具搜索：按名称或描述实时过滤，空分组隐藏
+  var aiKeyword = document.getElementById('aiKeyword');
+  var aiClearBtn = document.getElementById('aiClearBtn');
+  var aiEmpty = document.getElementById('aiEmpty');
+  var aiGroups = document.querySelectorAll('#ai .ai-group');
+  var aiNote = document.querySelector('#ai .ai-note');
+
+  function filterAiTools() {
+    var q = aiKeyword.value.trim().toLowerCase();
+    var total = 0;
+    aiClearBtn.classList.toggle('show', aiKeyword.value.length > 0);
+
+    Array.prototype.forEach.call(aiGroups, function (group) {
+      var shown = 0;
+      var items = group.querySelectorAll('.ai-item');
+      Array.prototype.forEach.call(items, function (item) {
+        var text = item.textContent.toLowerCase();
+        var match = !q || text.indexOf(q) !== -1;
+        item.style.display = match ? '' : 'none';
+        if (match) shown++;
+      });
+      group.style.display = shown > 0 ? '' : 'none';
+      total += shown;
+    });
+
+    aiEmpty.classList.toggle('show', q !== '' && total === 0);
+    aiNote.style.display = q ? 'none' : '';
+  }
+
+  aiKeyword.addEventListener('input', filterAiTools);
+  aiClearBtn.addEventListener('click', function () {
+    aiKeyword.value = '';
+    filterAiTools();
+    aiKeyword.focus();
+  });
+
+  // 聚焦当前 active 视图的搜索框，光标移到末尾；不触发滚动
+  function focusActiveInput() {
+    var activeView = document.querySelector('.view.active');
+    if (!activeView) return;
+    var input = activeView.querySelector('.engine-input');
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    var end = input.value.length;
+    try { input.setSelectionRange(end, end); } catch (e) {}
+  }
+
+  function setView(view) {
+    if (['home', 'ai', 'about'].indexOf(view) === -1) view = 'home';
+    closeAllPanels();
+    Array.prototype.forEach.call(document.querySelectorAll('.view'), function (v) {
+      v.classList.toggle('active', v.id === view);
+    });
+    var activeLink = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.nav-link'), function (l) {
+      var on = l.dataset.view === view;
+      l.classList.toggle('active', on);
+      if (on) activeLink = l;
+    });
+    // block:'nearest' 下导航项始终在视口内，只横向居中，不触发页面纵向滚动
+    if (activeLink) activeLink.scrollIntoView({ inline: 'center', block: 'nearest' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    focusActiveInput();
+  }
+  window.addEventListener('hashchange', function () { setView(location.hash.slice(1)); });
+
+  // ===== 全站键盘快捷键（仅作用于当前 active 视图）=====
+  function currentCard() {
+    var view = document.querySelector('.view.active');
+    return view ? view.querySelector('.search-card') : null;
+  }
+  function isEditing(el) {
+    if (!el) return false;
+    var tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable;
+  }
+  function focusAndSelect(card) {
+    var input = card.querySelector('.engine-input');
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    input.select();
+  }
+
+  // 捕获阶段处理，确保 Enter 的 Shift 状态能在 submit 之前拿到
+  document.addEventListener('keydown', function (e) {
+    if (e.isComposing) return; // 输入法组词中不触发任何快捷键
+
+    var card = currentCard();
+    var input = card ? card.querySelector('.engine-input') : null;
+    var editing = isEditing(e.target);
+
+    // Shift+Enter 提交：当前标签页打开，拦截掉随后的 submit
+    if (e.key === 'Enter' && e.shiftKey && input && e.target === input) {
+      e.preventDefault();
+      e.stopPropagation();
+      var keyword = (input.value || '').trim();
+      if (!keyword) { input.focus({ preventScroll: true }); showToast('写点什么再搜'); return; }
+      var engine = card.querySelector('.engine-tab.active').dataset.engine;
+      window.open(ENGINES[engine].url + encodeURIComponent(keyword), '_self', 'noopener');
+      showToast('已打开' + ENGINES[engine].name);
+      return;
+    }
+
+    // Esc：优先关闭打开的多引擎弹层
+    if (e.key === 'Escape' && document.querySelector('.multi-panel:not([hidden])')) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAllPanels();
+      return;
+    }
+
+    // Esc：焦点在当前视图的输入框内时清空并触发 input 事件，同步清空按钮
+    if (e.key === 'Escape' && isEditing(e.target) && e.target.closest('.view.active')) {
+      var field = e.target;
+      e.preventDefault();
+      if (field.value !== '') {
+        field.value = '';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+
+    // 左右方向键：仅在当前显示的分类引擎内循环，复用 tab 的点击逻辑
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && input && e.target === input) {
+      var visible = visibleTabs();
+      var activeIdx = -1;
+      for (var i = 0; i < visible.length; i++) {
+        if (visible[i].classList.contains('active')) { activeIdx = i; break; }
+      }
+      if (activeIdx === -1) return;
+      var nextIdx = e.key === 'ArrowRight'
+        ? (activeIdx + 1) % visible.length
+        : (activeIdx - 1 + visible.length) % visible.length;
+      e.preventDefault();
+      visible[nextIdx].click(); // 由现有 click 逻辑同步 active 样式与 currentEngine
+      return;
+    }
+
+    // / 或 Ctrl/Cmd+K：聚焦并全选；已在输入控件内则不拦截
+    var slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
+    var cmdK = (e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !e.altKey;
+    if ((slash || cmdK) && !editing) {
+      if (card) { e.preventDefault(); focusAndSelect(card); }
+      return;
+    }
+
+    // ?：列出快捷键（在英文标点下由 Shift+/ 产生，同样排除编辑中）
+    if (e.key === '?' && !editing && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      showToast('/ 或 Ctrl/⌘+K 聚焦并全选 · Esc 清空 · ←/→ 切换引擎 · Shift+Enter 本页打开 · ? 快捷键');
+    }
+  }, true);
+
+  var themeToggle = document.getElementById('themeToggle');
+  var themeIcon = document.getElementById('themeIcon');
+  var sunIcon = '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  var moonIcon = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>';
+  var savedTheme;
+  try { savedTheme = localStorage.getItem('aggregate_search_theme'); } catch (e) {}
+
+  if (savedTheme === 'dark' || (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    themeIcon.innerHTML = sunIcon;
+  }
+  themeToggle.addEventListener('click', function () {
+    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (isDark) {
+      document.documentElement.removeAttribute('data-theme');
+      themeIcon.innerHTML = moonIcon;
+    } else {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeIcon.innerHTML = sunIcon;
+    }
+    try { localStorage.setItem('aggregate_search_theme', isDark ? 'light' : 'dark'); } catch (e) {}
+  });
+
+  // 初始化：默认综合分类（建立引擎 active、多开列表与打字机词库）
+  switchCategory('综合');
+  setView(location.hash.slice(1) || 'home');
+})();
+</script>
+</body>
+</html>
