@@ -1,0 +1,145 @@
+﻿<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=gb2312" />
+<title>SAGE Lite</title>
+<style type="text/css">
+  body {
+    font-family: Arial, "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    color: #000;
+    background-color: #fff;
+    margin: 0;
+    padding: 0;
+    text-align: center; /* 让 IE6 的 table 居中 */
+  }
+  .wrap {
+    width: 480px;
+    margin: 0 auto;
+    text-align: left; /* 恢复内部左对齐 */
+    padding-top: 40px;
+  }
+  .nav {
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 5px;
+    margin-bottom: 20px;
+    font-size: 12px;
+  }
+  .nav a {
+    color: #000;
+    text-decoration: none;
+    margin-right: 15px;
+  }
+  .nav a.on { font-weight: bold; }
+  .title { font-size: 24px; font-weight: bold; margin: 0 0 5px 0; text-align: center; }
+  .sub { font-size: 12px; color: #666; text-align: center; margin: 0 0 20px 0; }
+  .label { font-size: 12px; color: #333; margin-bottom: 5px; }
+  .input-txt {
+    width: 455px;
+    padding: 5px;
+    border: 1px solid #999;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  .btn {
+    width: 467px;
+    padding: 6px;
+    background: #000;
+    color: #fff;
+    border: 1px solid #000;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .tip { font-size: 12px; color: #999; text-align: center; margin-top: 15px; }
+  .about-text { font-size: 13px; line-height: 1.6; color: #333; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="nav">
+    <a href="#" id="lnkHome" class="on" onclick="return go('home')">首页</a>
+    <a href="#" id="lnkAbout" onclick="return go('about')">关于</a>
+  </div>
+
+  <div id="home">
+    <div class="title">SAGE搜索 Lite</div>
+    <div class="sub">复古版，老设备专属</div>
+    
+    <div class="label">选择搜索引擎：</div>
+    <div style="margin-bottom: 15px;">
+      <select id="engine" onchange="applyEngine(this.value)" style="width: 100%; padding: 4px; font-size:14px;">
+        <option value="baidu" selected>百度</option>
+        <option value="bing">Bing</option>
+        <option value="sogou">搜狗</option>
+        <option value="so">360 搜索</option>
+        <option value="shenma">神马搜索</option>
+        <option value="google">Google</option>
+      </select>
+    </div>
+
+    <form id="sf" action="https://www.baidu.com/s" method="get">
+      <input type="text" id="q" name="wd" class="input-txt" value="输入关键词..." onfocus="if(this.value=='输入关键词...'){this.value='';}" onblur="if(this.value==''){this.value='输入关键词...';}" />
+      <div style="margin-top: 10px;">
+        <input type="submit" class="btn" value="搜 索" />
+      </div>
+    </form>
+    <div class="tip">回车即搜，当前页打开</div>
+  </div>
+
+  <div id="about" class="hidden">
+    <div class="title">关于</div>
+    <div class="about-text">
+      <p>这是 SAGE 搜索的轻量版本。</p>
+      <p>砍掉了现代浏览器的特效、主题、AI 页面，只保留最核心的搜索与关于。</p>
+      <p>如果这能在你的设备上跑起来，说明滚木确实生效了。</p>
+    </div>
+  </div>
+</div>
+
+<script type="text/javascript">
+// 极致老派写法，照顾 IE6
+var ENGINES = {
+  baidu:  { action: 'https://www.baidu.com/s',       param: 'wd' },
+  bing:   { action: 'https://www.bing.com/search',   param: 'q' },
+  sogou:  { action: 'https://www.sogou.com/web',     param: 'query' },
+  so:     { action: 'https://www.so.com/s',          param: 'q' },
+  shenma: { action: 'https://m.sm.cn/s',             param: 'q' },
+  google: { action: 'https://www.google.com/search', param: 'q' }
+};
+
+function applyEngine(key) {
+  var form = document.getElementById('sf');
+  var q = document.getElementById('q');
+  var e = ENGINES[key] || ENGINES.baidu;
+  
+  form.action = e.action;
+  q.name = e.param;
+  
+  // 存引擎选择（IE6 没有 localStorage，try catch 兜底）
+  try { localStorage.setItem('sage_lite_engine', key); } catch (err) {}
+}
+
+// 页面加载时读取上次选择
+try {
+  var saved = localStorage.getItem('sage_lite_engine');
+  if (saved && ENGINES[saved]) {
+    document.getElementById('engine').value = saved;
+    applyEngine(saved);
+  }
+} catch (err) {}
+
+function go(which) {
+  var isAbout = which === 'about';
+  document.getElementById('home').className = isAbout ? 'hidden' : '';
+  document.getElementById('about').className = isAbout ? '' : 'hidden';
+  document.getElementById('lnkHome').className = isAbout ? '' : 'on';
+  document.getElementById('lnkAbout').className = isAbout ? 'on' : '';
+  document.title = isAbout ? '关于 - SAGE Lite' : 'SAGE Lite';
+  return false;
+}
+</script>
+</body>
+</html>
