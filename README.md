@@ -2,6 +2,8 @@
 
 一个纯前端的聚合搜索页。打开 `index.html` 就能用，不用装依赖、不用起服务。
 
+在线访问：[https://sage557-tech.github.io/sage_search_html/](https://sage557-tech.github.io/sage_search_html/)
+
 ## 能做什么
 
 - **两级分类**：综合 / 媒体 / 新闻 / 学术 / 图书 / 地图，六个分类共 38 个搜索引擎，切换分类自动换一批引擎
@@ -23,7 +25,7 @@
 
 ## 怎么用
 
-双击 `index.html` 用浏览器打开，或者部署到任意静态托管（GitHub Pages 也可以）。
+双击 `index.html` 用浏览器打开，或者用上面的 GitHub Pages 在线地址。
 
 部分境外引擎能不能打开取决于你自己的网络环境，跟页面本身无关。
 
